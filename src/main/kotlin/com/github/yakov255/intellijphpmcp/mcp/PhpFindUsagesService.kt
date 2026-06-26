@@ -39,6 +39,8 @@ data class ImplementationInfo(
 @Service(Service.Level.PROJECT)
 open class PhpFindUsagesService(private val project: Project) {
 
+    private val heavyOperationLock = Any()
+
     protected open fun getPhpIndex(): PhpIndex = PhpIndex.getInstance(project)
 
     fun resolveSymbol(symbol: String): SymbolResolutionResult {
@@ -99,37 +101,43 @@ open class PhpFindUsagesService(private val project: Project) {
     }
 
     fun findUsages(fqcn: String): List<UsageInfo> {
-        return ReadAction.compute<List<UsageInfo>, RuntimeException> {
-            if (fqcn.contains("::")) findMemberUsages(fqcn)
-            else findClassUsages(fqcn)
+        synchronized(heavyOperationLock) {
+            return ReadAction.compute<List<UsageInfo>, RuntimeException> {
+                if (fqcn.contains("::")) findMemberUsages(fqcn)
+                else findClassUsages(fqcn)
+            }
         }
     }
 
     fun findDefinition(fqcn: String): DefinitionInfo? {
-        return ReadAction.compute<DefinitionInfo?, RuntimeException> {
-            if (fqcn.contains("::")) findMemberDefinition(fqcn)
-            else findClassDefinition(fqcn)
+        synchronized(heavyOperationLock) {
+            return ReadAction.compute<DefinitionInfo?, RuntimeException> {
+                if (fqcn.contains("::")) findMemberDefinition(fqcn)
+                else findClassDefinition(fqcn)
+            }
         }
     }
 
     fun findImplementations(fqcn: String): List<ImplementationInfo> {
-        return ReadAction.compute<List<ImplementationInfo>, RuntimeException> {
-            val clean = fqcn.trimStart('\\')
-            val phpIndex = getPhpIndex()
-            val phpClass = phpIndex.getClassesByFQN(clean).firstOrNull()
-                ?: phpIndex.getInterfacesByFQN(clean).firstOrNull()
-                ?: phpIndex.getTraitsByFQN(clean).firstOrNull()
-                ?: return@compute emptyList()
+        synchronized(heavyOperationLock) {
+            return ReadAction.compute<List<ImplementationInfo>, RuntimeException> {
+                val clean = fqcn.trimStart('\\')
+                val phpIndex = getPhpIndex()
+                val phpClass = phpIndex.getClassesByFQN(clean).firstOrNull()
+                    ?: phpIndex.getInterfacesByFQN(clean).firstOrNull()
+                    ?: phpIndex.getTraitsByFQN(clean).firstOrNull()
+                    ?: return@compute emptyList()
 
-            phpIndex.getDirectSubclasses(clean).mapNotNull { child ->
-                val def = definitionFromElement(child) ?: return@mapNotNull null
-                ImplementationInfo(
-                    relativePath = def.relativePath,
-                    line = def.line,
-                    column = def.column,
-                    lineText = def.lineText,
-                    fqcn = child.fqn,
-                )
+                phpIndex.getDirectSubclasses(clean).mapNotNull { child ->
+                    val def = definitionFromElement(child) ?: return@mapNotNull null
+                    ImplementationInfo(
+                        relativePath = def.relativePath,
+                        line = def.line,
+                        column = def.column,
+                        lineText = def.lineText,
+                        fqcn = child.fqn,
+                    )
+                }
             }
         }
     }

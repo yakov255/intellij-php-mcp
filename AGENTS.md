@@ -118,6 +118,8 @@ test-project/
 
 5. **ESCAPING**: При вызове `test-mcp.sh` символы с бэкслешами (`\App\...`) корректно экранируются скриптом для JSON. Раньше `\A`, `\S` и т.д. давали invalid JSON (HTTP 400).
 
+6. **Concurrency lock**: `PhpFindUsagesService` использует `synchronized(heavyOperationLock)` в методах `findUsages`, `findDefinition`, `findImplementations`. Это гарантирует, что на один проект одновременно выполняется не более одной тяжёлой операции поиска. Если AI-агент вызывает несколько `find_usages` одновременно, второй вызов будет ждать завершения первого. Lock per-project (сервис — `@Service(Service.Level.PROJECT)`).
+
 ## Сборка
 
 ```bash
