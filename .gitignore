@@ -4,3 +4,5 @@
 .intellijPlatform
 .kotlin
 build
+idea log.txt
+threadDump-*.txt

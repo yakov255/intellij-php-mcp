@@ -1,6 +1,14 @@
 # intellij-php-mcp
 
+<!-- Plugin description -->
 MCP (Model Context Protocol) server plugin for IntelliJ‑based IDEs that exposes PHP code analysis tools to AI agents (Claude Code, GitHub Copilot, Cursor, Junie, etc.).
+
+**Tools:**
+- `find_usages` — Find all usages of a PHP symbol (class, method, field, interface, trait)
+- `find_definition` — Locate symbol declarations
+- `find_implementations` — Find classes implementing an interface or extending a class
+- `inspect_php_file` — View the public API contract of a PHP file
+<!-- Plugin description end -->
 
 ## Tools overview
 

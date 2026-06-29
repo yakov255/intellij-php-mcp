@@ -1,4 +1,4 @@
-<idea-plugin>
+<idea-plugin url="https://yakov255.github.io/intellij-php-mcp/updatePlugins.xml">
     <id>com.github.yakov255.intellijphpmcp</id>
     <name>PHP MCP</name>
     <vendor>yakov255</vendor>
@@ -11,6 +11,7 @@
     <depends>com.jetbrains.php</depends>
 
     <extensions defaultExtensionNs="com.intellij">
+        <updateSettingsProvider implementation="com.github.yakov255.intellijphpmcp.mcp.CustomRepoProvider"/>
         <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpFindUsagesService"/>
         <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpContractInspectorService"/>
     </extensions>

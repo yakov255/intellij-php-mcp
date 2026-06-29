@@ -3,5 +3,20 @@
 # intellij-php-mcp Changelog
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-06-29
 ### Added
-- Initial scaffold created from [IntelliJ Platform Plugin Template](https://github.com/JetBrains/intellij-platform-plugin-template)
+- MCP tool `find_usages` — search all usages of a PHP symbol
+- MCP tool `find_definition` — locate symbol declaration
+- MCP tool `find_implementations` — find classes implementing an interface
+- MCP tool `inspect_php_file` — view public contract of a PHP file
+- Per-project concurrency lock for heavy find operations
+- Symbol resolution with FQCN, short name, and member syntax support
+- Trait support via `getTraitsByFQN` fallback
+- `test-mcp.sh` and `run-tests.sh` scripts
+- Automated test suite (18 tests in 6 groups)
+- AGENTS.md documentation for AI agents
+
+### Fixed
+- Invalid JSON escaping for backslash-containing symbols in test script
+- IDE freeze when AI agent sends multiple concurrent find calls
