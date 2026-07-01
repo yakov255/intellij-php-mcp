@@ -19,6 +19,8 @@ class PhpToolset : McpToolset {
     suspend fun find_usages(
         @McpDescription("The symbol to search for. Can be a FQCN like '\\App\\Service\\EmailService::sendEmail' or a short name like 'sendEmail'")
         symbol: String,
+        @McpDescription("Number of context lines to include before and after each match (default: 0)")
+        contextLines: Int = 0,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
     ): FindUsagesResult {
@@ -43,7 +45,7 @@ class PhpToolset : McpToolset {
             )
         }
 
-        val usages = service.findUsages(fqcn)
+        val usages = service.findUsages(fqcn, contextLines)
         return FindUsagesResult(
             error = null,
             usages = usages.map { usage ->
@@ -53,6 +55,8 @@ class PhpToolset : McpToolset {
                     column = usage.column,
                     lineText = usage.lineText,
                     fqcn = fqcn,
+                    contextBefore = usage.contextBefore.ifEmpty { null },
+                    contextAfter = usage.contextAfter.ifEmpty { null },
                 )
             },
         )
@@ -86,6 +90,8 @@ class PhpToolset : McpToolset {
     suspend fun find_definition(
         @McpDescription("The symbol to find. FQCN like '\\App\\Service\\EmailService', or 'ClassName::methodName', or short name like 'EmailService'")
         symbol: String,
+        @McpDescription("Number of context lines to include before and after the definition (default: 0)")
+        contextLines: Int = 0,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
     ): FindDefinitionResult {
@@ -108,7 +114,7 @@ class PhpToolset : McpToolset {
             )
         }
 
-        val definition = service.findDefinition(fqcn)
+        val definition = service.findDefinition(fqcn, contextLines)
         if (definition == null) {
             return FindDefinitionResult(error = "Definition not found for '$symbol'.")
         }
@@ -118,6 +124,8 @@ class PhpToolset : McpToolset {
             line = definition.line,
             column = definition.column,
             lineText = definition.lineText,
+            contextBefore = definition.contextBefore.ifEmpty { null },
+            contextAfter = definition.contextAfter.ifEmpty { null },
         )
     }
 
@@ -131,6 +139,8 @@ class PhpToolset : McpToolset {
     suspend fun find_implementations(
         @McpDescription("The interface or class FQCN to find implementations for, like '\\App\\Contract\\ServiceInterface'")
         symbol: String,
+        @McpDescription("Number of context lines to include before and after each implementation (default: 0)")
+        contextLines: Int = 0,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
     ): FindImplementationsResult {
@@ -155,7 +165,7 @@ class PhpToolset : McpToolset {
             )
         }
 
-        val implementations = service.findImplementations(fqcn)
+        val implementations = service.findImplementations(fqcn, contextLines)
         return FindImplementationsResult(
             error = null,
             implementations = implementations.map { impl ->
@@ -165,6 +175,45 @@ class PhpToolset : McpToolset {
                     column = impl.column,
                     lineText = impl.lineText,
                     fqcn = impl.fqcn,
+                    contextBefore = impl.contextBefore.ifEmpty { null },
+                    contextAfter = impl.contextAfter.ifEmpty { null },
+                )
+            },
+        )
+    }
+
+    @McpTool
+    @McpDescription(
+        "Fuzzy search for PHP symbols (classes, interfaces, traits) by partial name. " +
+        "Uses prefix and contains matching. " +
+        "Returns matching symbols with their FQCN, file location, and type. " +
+        "Use this when you need to find a symbol but don't know the exact FQCN."
+    )
+    suspend fun search_symbol(
+        @McpDescription("Partial symbol name to search for (e.g. 'Controller', 'MetricsTrait', 'Service')")
+        query: String,
+        @McpDescription("Filter by symbol type: 'class', 'interface', 'trait'. Defaults to all types if not specified.")
+        types: List<String>? = null,
+        @McpDescription("Filter by namespace prefix (e.g. 'App\\\\Service')")
+        namespace: String? = null,
+        @McpDescription("Absolute path to the project root directory")
+        projectPath: String? = null,
+    ): SearchSymbolResult {
+        val project = resolveProject(projectPath)
+        val service = project.getService(PhpSymbolSearchService::class.java)
+
+        val results = service.searchSymbol(query, types, namespace)
+        return SearchSymbolResult(
+            error = null,
+            symbols = results.map { s ->
+                SymbolMatch(
+                    symbol = s.symbol,
+                    fqcn = s.fqcn,
+                    type = s.type,
+                    file = s.relativePath,
+                    line = s.line,
+                    column = s.column,
+                    lineText = s.lineText,
                 )
             },
         )
@@ -210,6 +259,8 @@ data class UsageLocation(
     val column: Int,
     val lineText: String,
     val fqcn: String,
+    val contextBefore: List<String>? = null,
+    val contextAfter: List<String>? = null,
 )
 
 @Serializable
@@ -218,6 +269,8 @@ data class FindDefinitionResult(
     val line: Int? = null,
     val column: Int? = null,
     val lineText: String? = null,
+    val contextBefore: List<String>? = null,
+    val contextAfter: List<String>? = null,
     val error: String? = null,
 )
 
@@ -234,4 +287,23 @@ data class ImplementationLocation(
     val column: Int,
     val lineText: String,
     val fqcn: String,
+    val contextBefore: List<String>? = null,
+    val contextAfter: List<String>? = null,
+)
+
+@Serializable
+data class SearchSymbolResult(
+    val error: String? = null,
+    val symbols: List<SymbolMatch>,
+)
+
+@Serializable
+data class SymbolMatch(
+    val symbol: String,
+    val fqcn: String,
+    val type: String,
+    val file: String,
+    val line: Int,
+    val column: Int,
+    val lineText: String,
 )

@@ -14,6 +14,7 @@
         <updateSettingsProvider implementation="com.github.yakov255.intellijphpmcp.mcp.CustomRepoProvider"/>
         <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpFindUsagesService"/>
         <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpContractInspectorService"/>
+        <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpSymbolSearchService"/>
     </extensions>
 
     <extensions defaultExtensionNs="com.intellij.mcpServer">
