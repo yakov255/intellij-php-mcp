@@ -219,6 +219,97 @@ class PhpToolset : McpToolset {
         )
     }
 
+    @McpTool
+    @McpDescription(
+        "Renames a PHP class, interface, or trait and updates all references across the project. " +
+        "Handles PHP-specific renaming: updates use statements, method calls, string references, etc. " +
+        "Use this instead of the generic rename_refactoring when working with PHP symbols."
+    )
+    suspend fun rename_class(
+        @McpDescription("The FQCN of the symbol to rename, e.g. '\\App\\Service\\EmailService'")
+        symbol: String,
+        @McpDescription("The new short name for the symbol (e.g. 'NewEmailService')")
+        newName: String,
+        @McpDescription("Absolute path to the project root directory")
+        projectPath: String? = null,
+    ): RenameClassResultData {
+        val project = resolveProject(projectPath)
+        val findService = project.getService(PhpFindUsagesService::class.java)
+        val refactorService = project.getService(PhpRefactoringService::class.java)
+
+        val fqcnResult = findService.resolveSymbol(symbol)
+        if (fqcnResult is SymbolResolutionResult.Ambiguous) {
+            return RenameClassResultData(
+                success = false,
+                error = "Symbol '$symbol' is ambiguous. Multiple symbols match. " +
+                    "Please provide the fully qualified name. Possible matches:\n" +
+                    fqcnResult.fqcns.joinToString("\n"),
+            )
+        }
+
+        val fqcn = when (fqcnResult) {
+            is SymbolResolutionResult.Resolved -> fqcnResult.fqcn
+            is SymbolResolutionResult.NotFound -> return RenameClassResultData(
+                success = false,
+                error = "Symbol '$symbol' not found in the project.",
+            )
+        }
+
+        val result = refactorService.renameClass("\\$fqcn", newName)
+        return RenameClassResultData(
+            success = result.success,
+            oldFqcn = result.oldFqcn,
+            newFqcn = result.newFqcn,
+            error = result.error,
+        )
+    }
+
+    @McpTool
+    @McpDescription(
+        "Moves a PHP class, interface, or trait to a new namespace. " +
+        "Updates the namespace declaration, moves the file to the corresponding directory, " +
+        "and updates all use statements and references across the project."
+    )
+    suspend fun move_class(
+        @McpDescription("The FQCN of the symbol to move, e.g. '\\App\\Service\\EmailService'")
+        symbol: String,
+        @McpDescription("The target namespace, e.g. 'App\\Mail'")
+        newNamespace: String,
+        @McpDescription("Absolute path to the project root directory")
+        projectPath: String? = null,
+    ): MoveClassResultData {
+        val project = resolveProject(projectPath)
+        val findService = project.getService(PhpFindUsagesService::class.java)
+        val refactorService = project.getService(PhpRefactoringService::class.java)
+
+        val fqcnResult = findService.resolveSymbol(symbol)
+        if (fqcnResult is SymbolResolutionResult.Ambiguous) {
+            return MoveClassResultData(
+                success = false,
+                error = "Symbol '$symbol' is ambiguous. Multiple symbols match. " +
+                    "Please provide the fully qualified name. Possible matches:\n" +
+                    fqcnResult.fqcns.joinToString("\n"),
+            )
+        }
+
+        val fqcn = when (fqcnResult) {
+            is SymbolResolutionResult.Resolved -> fqcnResult.fqcn
+            is SymbolResolutionResult.NotFound -> return MoveClassResultData(
+                success = false,
+                error = "Symbol '$symbol' not found in the project.",
+            )
+        }
+
+        val result = refactorService.moveClass("\\$fqcn", newNamespace)
+        return MoveClassResultData(
+            success = result.success,
+            oldFqcn = result.oldFqcn,
+            newNamespace = result.newNamespace,
+            newFile = result.newFile,
+            error = result.error,
+        )
+    }
+
     // TODO: Use McpProjectLocationInputs.resolveProject() from the MCP framework
     // for proper multi-project resolution (session headers, roots capability)
     private fun resolveProject(projectPath: String?): Project {
@@ -306,4 +397,21 @@ data class SymbolMatch(
     val line: Int,
     val column: Int,
     val lineText: String,
+)
+
+@Serializable
+data class RenameClassResultData(
+    val success: Boolean,
+    val oldFqcn: String? = null,
+    val newFqcn: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class MoveClassResultData(
+    val success: Boolean,
+    val oldFqcn: String? = null,
+    val newNamespace: String? = null,
+    val newFile: String? = null,
+    val error: String? = null,
 )

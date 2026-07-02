@@ -15,6 +15,7 @@
         <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpFindUsagesService"/>
         <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpContractInspectorService"/>
         <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpSymbolSearchService"/>
+        <projectService serviceImplementation="com.github.yakov255.intellijphpmcp.mcp.PhpRefactoringService"/>
     </extensions>
 
     <extensions defaultExtensionNs="com.intellij.mcpServer">
