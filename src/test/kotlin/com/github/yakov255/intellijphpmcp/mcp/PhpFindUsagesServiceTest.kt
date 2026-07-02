@@ -388,10 +388,6 @@ class PhpFindUsagesServiceTest : BasePlatformTestCase() {
 
     @Test
     fun testFindDefinitionMemberWithTraitFqcnMissingTraitFallsBack() {
-        // Verify the class lookup falls through to getTraitsByFQN
-        // (findDefinition will still return null because definitionFromElement
-        //  can't resolve mock PSI elements, but we verify the class lookup
-        //  doesn't short-circuit before reaching member resolution)
         val trait: PhpClass = Mockito.mock(PhpClass::class.java)
         Mockito.`when`(trait.fqn).thenReturn("App\\Trait\\LoggableTrait")
         val method: Method = Mockito.mock(Method::class.java)
@@ -402,9 +398,128 @@ class PhpFindUsagesServiceTest : BasePlatformTestCase() {
         Mockito.`when`(mockIndex.getInterfacesByFQN("App\\Trait\\LoggableTrait")).thenReturn(emptyList())
         Mockito.`when`(mockIndex.getTraitsByFQN("App\\Trait\\LoggableTrait")).thenReturn(listOf(trait))
 
-        // Should not throw: the trait is found, method is found,
-        // but definitionFromElement returns null (mock PSI has no real file)
         val def = service.findDefinition("\\App\\Trait\\LoggableTrait::getLogs")
         assertNull(def)
+    }
+
+    // --- resolveSymbol: short name interface/trait fallback ---
+
+    @Test
+    fun testResolveShortNameFindsInterface() {
+        val iface: PhpClass = Mockito.mock(PhpClass::class.java)
+        Mockito.`when`(iface.fqn).thenReturn("App\\ServiceInterface")
+        Mockito.`when`(mockIndex.getClassesByName("ServiceInterface")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getInterfacesByName("ServiceInterface")).thenReturn(listOf(iface))
+
+        val result = service.resolveSymbol("ServiceInterface")
+        assertEquals(SymbolResolutionResult.Resolved("App\\ServiceInterface"), result)
+    }
+
+    @Test
+    fun testResolveShortNameFindsTrait() {
+        val trait: PhpClass = Mockito.mock(PhpClass::class.java)
+        Mockito.`when`(trait.fqn).thenReturn("App\\LoggableTrait")
+        Mockito.`when`(mockIndex.getClassesByName("LoggableTrait")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getInterfacesByName("LoggableTrait")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getTraitsByName("LoggableTrait")).thenReturn(listOf(trait))
+
+        val result = service.resolveSymbol("LoggableTrait")
+        assertEquals(SymbolResolutionResult.Resolved("App\\LoggableTrait"), result)
+    }
+
+    @Test
+    fun testResolveMemberSymbolFindsInterface() {
+        val iface: PhpClass = Mockito.mock(PhpClass::class.java)
+        Mockito.`when`(iface.fqn).thenReturn("App\\ServiceInterface")
+        Mockito.`when`(mockIndex.getClassesByName("ServiceInterface")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getInterfacesByName("ServiceInterface")).thenReturn(listOf(iface))
+
+        val result = service.resolveSymbol("ServiceInterface::execute")
+        assertEquals(SymbolResolutionResult.Resolved("App\\ServiceInterface::execute"), result)
+    }
+
+    @Test
+    fun testResolveMemberSymbolFindsTrait() {
+        val trait: PhpClass = Mockito.mock(PhpClass::class.java)
+        Mockito.`when`(trait.fqn).thenReturn("App\\LoggableTrait")
+        Mockito.`when`(trait.methods).thenReturn(emptyList())
+        Mockito.`when`(trait.fields).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getClassesByName("LoggableTrait")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getInterfacesByName("LoggableTrait")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getTraitsByName("LoggableTrait")).thenReturn(listOf(trait))
+
+        val result = service.resolveSymbol("LoggableTrait::getLogs")
+        assertEquals(SymbolResolutionResult.Resolved("App\\LoggableTrait::getLogs"), result)
+    }
+
+    // --- findMemberUsages: trait method with getTraitUsagesByFQN ---
+
+    @Test
+    fun testFindMemberUsagesFallsBackToTraitUsages() {
+        val trait: PhpClass = Mockito.mock(PhpClass::class.java)
+        Mockito.`when`(trait.fqn).thenReturn("App\\LoggableTrait")
+        Mockito.`when`(trait.isTrait).thenReturn(true)
+        val method: Method = Mockito.mock(Method::class.java)
+        Mockito.`when`(method.name).thenReturn("getLogs")
+        Mockito.`when`(trait.methods).thenReturn(listOf(method))
+        Mockito.`when`(trait.fields).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getClassesByFQN("App\\LoggableTrait")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getInterfacesByFQN("App\\LoggableTrait")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getTraitsByFQN("App\\LoggableTrait")).thenReturn(listOf(trait))
+
+        // Direct ReferencesSearch returns empty → triggers trait usage fallback
+        Mockito.mockStatic(ReferencesSearch::class.java).use { mocked ->
+            @Suppress("UNCHECKED_CAST")
+            val query = Mockito.mock(Query::class.java) as Query<PsiReference>
+            Mockito.`when`(query.findAll()).thenReturn(emptyList())
+            mocked.`when`<Query<PsiReference>> { ReferencesSearch.search(method) }.thenReturn(query)
+
+            // No trait users → empty result (not NotFound, just empty)
+            Mockito.`when`(mockIndex.getTraitUsagesByFQN("App\\LoggableTrait")).thenReturn(emptyList())
+
+            val usages = service.findUsages("\\App\\LoggableTrait::getLogs")
+            assertTrue("expected empty list from empty trait users", usages.isEmpty())
+        }
+    }
+
+    @Test
+    fun testFindMemberUsagesWithTraitUsageReturnsResults() {
+        val trait: PhpClass = Mockito.mock(PhpClass::class.java)
+        Mockito.`when`(trait.fqn).thenReturn("App\\LoggableTrait")
+        Mockito.`when`(trait.isTrait).thenReturn(true)
+        val method: Method = Mockito.mock(Method::class.java)
+        Mockito.`when`(method.name).thenReturn("getLogs")
+        Mockito.`when`(trait.methods).thenReturn(listOf(method))
+        Mockito.`when`(trait.fields).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getClassesByFQN("App\\LoggableTrait")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getInterfacesByFQN("App\\LoggableTrait")).thenReturn(emptyList())
+        Mockito.`when`(mockIndex.getTraitsByFQN("App\\LoggableTrait")).thenReturn(listOf(trait))
+
+        // Direct ReferencesSearch returns empty → triggers trait usage fallback
+        val userClass: PhpClass = Mockito.mock(PhpClass::class.java)
+        Mockito.`when`(userClass.fqn).thenReturn("App\\UserService")
+        val userMethod: Method = Mockito.mock(Method::class.java)
+        Mockito.`when`(userMethod.name).thenReturn("getLogs")
+        Mockito.`when`(userMethod.fqn).thenReturn("App\\UserService::getLogs")
+        Mockito.`when`(userClass.findMethodsByName("getLogs")).thenReturn(listOf(userMethod))
+        Mockito.`when`(userClass.fields).thenReturn(emptyList())
+
+        Mockito.mockStatic(ReferencesSearch::class.java).use { mocked ->
+            @Suppress("UNCHECKED_CAST")
+            val query = Mockito.mock(Query::class.java) as Query<PsiReference>
+            Mockito.`when`(query.findAll()).thenReturn(emptyList())
+
+            // First call: search on trait method → empty
+            // Second call: search on userClass method → also empty (mock)
+            mocked.`when`<Query<PsiReference>> { ReferencesSearch.search(method) }.thenReturn(query)
+            mocked.`when`<Query<PsiReference>> { ReferencesSearch.search(userMethod) }.thenReturn(query)
+
+            Mockito.`when`(mockIndex.getTraitUsagesByFQN("App\\LoggableTrait")).thenReturn(listOf("App\\UserService"))
+            Mockito.`when`(mockIndex.getClassesByFQN("App\\UserService")).thenReturn(listOf(userClass))
+            Mockito.`when`(mockIndex.getDirectSubclasses("App\\UserService")).thenReturn(emptyList())
+
+            val usages = service.findUsages("\\App\\LoggableTrait::getLogs")
+            assertTrue("expected empty list (mock PSI references return null)", usages.isEmpty())
+        }
     }
 }

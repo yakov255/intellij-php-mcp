@@ -6,10 +6,13 @@ import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import java.io.File
 
 class PhpToolset : McpToolset {
+    private val globalMutex = Mutex()
 
     @McpTool
     @McpDescription(
@@ -23,7 +26,7 @@ class PhpToolset : McpToolset {
         contextLines: Int = 0,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
-    ): FindUsagesResult {
+    ): FindUsagesResult = globalMutex.withLock {
         val project = resolveProject(projectPath)
         val service = project.getService(PhpFindUsagesService::class.java)
 
@@ -74,7 +77,7 @@ class PhpToolset : McpToolset {
         filePath: String,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
-    ): InspectFileResult {
+    ): InspectFileResult = globalMutex.withLock {
         val project = resolveProject(projectPath)
         val service = project.getService(PhpContractInspectorService::class.java)
         return service.inspectFile(filePath)
@@ -94,7 +97,7 @@ class PhpToolset : McpToolset {
         contextLines: Int = 0,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
-    ): FindDefinitionResult {
+    ): FindDefinitionResult = globalMutex.withLock {
         val project = resolveProject(projectPath)
         val service = project.getService(PhpFindUsagesService::class.java)
 
@@ -143,7 +146,7 @@ class PhpToolset : McpToolset {
         contextLines: Int = 0,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
-    ): FindImplementationsResult {
+    ): FindImplementationsResult = globalMutex.withLock {
         val project = resolveProject(projectPath)
         val service = project.getService(PhpFindUsagesService::class.java)
 
@@ -198,7 +201,7 @@ class PhpToolset : McpToolset {
         namespace: String? = null,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
-    ): SearchSymbolResult {
+    ): SearchSymbolResult = globalMutex.withLock {
         val project = resolveProject(projectPath)
         val service = project.getService(PhpSymbolSearchService::class.java)
 
@@ -230,9 +233,11 @@ class PhpToolset : McpToolset {
         symbol: String,
         @McpDescription("The new short name for the symbol (e.g. 'NewEmailService')")
         newName: String,
+        @McpDescription("If true, only preview changes without applying them (default: false)")
+        dryRun: Boolean = false,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
-    ): RenameClassResultData {
+    ): RenameClassResultData = globalMutex.withLock {
         val project = resolveProject(projectPath)
         val findService = project.getService(PhpFindUsagesService::class.java)
         val refactorService = project.getService(PhpRefactoringService::class.java)
@@ -255,11 +260,12 @@ class PhpToolset : McpToolset {
             )
         }
 
-        val result = refactorService.renameClass("\\$fqcn", newName)
+        val result = refactorService.renameClass(fqcn, newName, dryRun)
         return RenameClassResultData(
             success = result.success,
             oldFqcn = result.oldFqcn,
             newFqcn = result.newFqcn,
+            affectedFiles = result.affectedFiles,
             error = result.error,
         )
     }
@@ -275,9 +281,11 @@ class PhpToolset : McpToolset {
         symbol: String,
         @McpDescription("The target namespace, e.g. 'App\\Mail'")
         newNamespace: String,
+        @McpDescription("If true, only preview changes without applying them (default: false)")
+        dryRun: Boolean = false,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
-    ): MoveClassResultData {
+    ): MoveClassResultData = globalMutex.withLock {
         val project = resolveProject(projectPath)
         val findService = project.getService(PhpFindUsagesService::class.java)
         val refactorService = project.getService(PhpRefactoringService::class.java)
@@ -300,12 +308,13 @@ class PhpToolset : McpToolset {
             )
         }
 
-        val result = refactorService.moveClass("\\$fqcn", newNamespace)
+        val result = refactorService.moveClass(fqcn, newNamespace, dryRun)
         return MoveClassResultData(
             success = result.success,
             oldFqcn = result.oldFqcn,
             newNamespace = result.newNamespace,
             newFile = result.newFile,
+            affectedFiles = result.affectedFiles,
             error = result.error,
         )
     }
@@ -404,6 +413,7 @@ data class RenameClassResultData(
     val success: Boolean,
     val oldFqcn: String? = null,
     val newFqcn: String? = null,
+    val affectedFiles: List<String>? = null,
     val error: String? = null,
 )
 
@@ -413,5 +423,6 @@ data class MoveClassResultData(
     val oldFqcn: String? = null,
     val newNamespace: String? = null,
     val newFile: String? = null,
+    val affectedFiles: List<String>? = null,
     val error: String? = null,
 )

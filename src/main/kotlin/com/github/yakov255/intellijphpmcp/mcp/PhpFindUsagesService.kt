@@ -67,7 +67,7 @@ open class PhpFindUsagesService(private val project: Project) {
                 if (classExists(className, phpIndex)) SymbolResolutionResult.Resolved(fullSymbol)
                 else SymbolResolutionResult.NotFound
             } else {
-                val matches = phpIndex.getClassesByName(className).mapNotNull { it.fqn }
+                val matches = resolveByAllNames(className, phpIndex)
                 when {
                     matches.size == 1 ->
                         SymbolResolutionResult.Resolved("${matches[0]}::$memberName")
@@ -93,13 +93,21 @@ open class PhpFindUsagesService(private val project: Project) {
     private fun resolveShortName(name: String): SymbolResolutionResult {
         return ReadAction.compute<SymbolResolutionResult, RuntimeException> {
             val phpIndex = getPhpIndex()
-            val matches = phpIndex.getClassesByName(name).mapNotNull { it.fqn }
+            val matches = resolveByAllNames(name, phpIndex)
             when {
                 matches.size == 1 -> SymbolResolutionResult.Resolved(matches[0])
                 matches.isEmpty() -> SymbolResolutionResult.NotFound
                 else -> SymbolResolutionResult.Ambiguous(matches)
             }
         }
+    }
+
+    private fun resolveByAllNames(name: String, phpIndex: PhpIndex): List<String> {
+        val classMatches = phpIndex.getClassesByName(name).mapNotNull { it.fqn }
+        if (classMatches.isNotEmpty()) return classMatches
+        val interfaceMatches = phpIndex.getInterfacesByName(name).mapNotNull { it.fqn }
+        if (interfaceMatches.isNotEmpty()) return interfaceMatches
+        return phpIndex.getTraitsByName(name).mapNotNull { it.fqn }
     }
 
     private fun classExists(fqcn: String, phpIndex: PhpIndex): Boolean {
