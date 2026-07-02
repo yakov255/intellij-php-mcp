@@ -233,8 +233,8 @@ class PhpToolset : McpToolset {
         symbol: String,
         @McpDescription("The new short name for the symbol (e.g. 'NewEmailService')")
         newName: String,
-        @McpDescription("If true, only preview changes without applying them (default: false)")
-        dryRun: Boolean = false,
+        @McpDescription("If true (default), only preview changes without applying them. Set to false to execute the rename.")
+        dryRun: Boolean = true,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
     ): RenameClassResultData = globalMutex.withLock {
@@ -281,8 +281,8 @@ class PhpToolset : McpToolset {
         symbol: String,
         @McpDescription("The target namespace, e.g. 'App\\Mail'")
         newNamespace: String,
-        @McpDescription("If true, only preview changes without applying them (default: false)")
-        dryRun: Boolean = false,
+        @McpDescription("If true (default), only preview changes without applying them. Set to false to execute the move.")
+        dryRun: Boolean = true,
         @McpDescription("Absolute path to the project root directory")
         projectPath: String? = null,
     ): MoveClassResultData = globalMutex.withLock {
