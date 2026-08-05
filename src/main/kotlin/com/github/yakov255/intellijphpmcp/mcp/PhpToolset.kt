@@ -195,8 +195,8 @@ class PhpToolset : McpToolset {
     suspend fun search_symbol(
         @McpDescription("Partial symbol name to search for (e.g. 'Controller', 'MetricsTrait', 'Service')")
         query: String,
-        @McpDescription("Filter by symbol type: 'class', 'interface', 'trait'. Defaults to all types if not specified.")
-        types: List<String>? = null,
+        @McpDescription("Filter by symbol type, comma-separated values from: 'class', 'interface', 'trait'. Defaults to all types if not specified.")
+        types: String? = null,
         @McpDescription("Filter by namespace prefix (e.g. 'App\\\\Service')")
         namespace: String? = null,
         @McpDescription("Absolute path to the project root directory")
@@ -205,7 +205,12 @@ class PhpToolset : McpToolset {
         val project = resolveProject(projectPath)
         val service = project.getService(PhpSymbolSearchService::class.java)
 
-        val results = service.searchSymbol(query, types, namespace)
+        val typeList = types
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+
+        val results = service.searchSymbol(query, typeList, namespace)
         return SearchSymbolResult(
             error = null,
             symbols = results.map { s ->

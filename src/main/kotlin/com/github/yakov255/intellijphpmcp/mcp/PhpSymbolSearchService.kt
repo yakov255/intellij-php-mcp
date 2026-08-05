@@ -30,10 +30,15 @@ class PhpSymbolSearchService(private val project: Project) {
             val results = mutableListOf<SymbolSearchResult>()
             val seen = mutableSetOf<String>()
             val matcher = PlainPrefixMatcher(query)
+            val cleanNamespace = namespaceFilter?.trimStart('\\')
 
             val searchClasses = types == null || "class" in types
             val searchInterfaces = types == null || "interface" in types
             val searchTraits = types == null || "trait" in types
+
+            fun matchesNamespace(fqcn: String): Boolean {
+                return cleanNamespace == null || fqcn.trimStart('\\').startsWith(cleanNamespace)
+            }
 
             if (searchClasses || searchInterfaces) {
                 val classNames = phpIndex.getAllClassNames(matcher)
@@ -42,7 +47,7 @@ class PhpSymbolSearchService(private val project: Project) {
                     val classes = phpIndex.getClassesByName(name)
                     for (cls in classes) {
                         val info = toSearchResult(cls, "class", phpIndex)
-                        if (info != null && (namespaceFilter == null || info.fqcn.startsWith(namespaceFilter))) {
+                        if (info != null && matchesNamespace(info.fqcn)) {
                             if (seen.add(info.fqcn)) results.add(info)
                         }
                     }
@@ -56,7 +61,7 @@ class PhpSymbolSearchService(private val project: Project) {
                     val interfaces = phpIndex.getInterfacesByName(name)
                     for (iface in interfaces) {
                         val info = toSearchResult(iface, "interface", phpIndex)
-                        if (info != null && (namespaceFilter == null || info.fqcn.startsWith(namespaceFilter))) {
+                        if (info != null && matchesNamespace(info.fqcn)) {
                             if (seen.add(info.fqcn)) results.add(info)
                         }
                     }
@@ -70,7 +75,7 @@ class PhpSymbolSearchService(private val project: Project) {
                     val traits = phpIndex.getTraitsByName(name)
                     for (trait in traits) {
                         val info = toSearchResult(trait, "trait", phpIndex)
-                        if (info != null && (namespaceFilter == null || info.fqcn.startsWith(namespaceFilter))) {
+                        if (info != null && matchesNamespace(info.fqcn)) {
                             if (seen.add(info.fqcn)) results.add(info)
                         }
                     }
