@@ -3,6 +3,8 @@
 # intellij-php-mcp Changelog
 
 ## [Unreleased]
+### Changed
+- Compatibility with future IDE versions: `untilBuild` extended to `299.*` (covers 2026.2+ through 2029.x)
 
 ## [1.0.0] - 2026-06-29
 ### Added

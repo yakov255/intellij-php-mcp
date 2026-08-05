@@ -214,7 +214,7 @@ Returns the public API contract of a PHP file. Non-public members are stripped, 
 
 ## Requirements
 
-- IntelliJ IDEA Ultimate (2025.2+) или PhpStorm
+- IntelliJ IDEA Ultimate (2025.2 – 2029.x) или PhpStorm
 - PHP plugin enabled
 - MCP Server plugin (bundled with IntelliJ IDEA, included automatically)
 

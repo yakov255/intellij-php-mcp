@@ -3,7 +3,7 @@
     <plugin id="com.github.yakov255.intellijphpmcp" url="https://github.com/yakov255/intellij-php-mcp/releases/download/1.0.0/intellij-php-mcp-1.0.0.zip" version="1.0.0">
         <name>PHP MCP</name>
         <vendor>yakov255</vendor>
-        <idea-version since-build="252" until-build="261.*"/>
+        <idea-version since-build="252" until-build="299.*"/>
         <change-notes><![CDATA[<h3>Added</h3>
 <ul><li>MCP tool <code>find_usages</code> — search all usages of a PHP symbol</li><li>MCP tool <code>find_definition</code> — locate symbol declaration</li><li>MCP tool <code>find_implementations</code> — find classes implementing an interface</li><li>MCP tool <code>inspect_php_file</code> — view public contract of a PHP file</li><li>Per-project concurrency lock for heavy find operations</li><li>Symbol resolution with FQCN, short name, and member syntax support</li><li>Trait support via <code>getTraitsByFQN</code> fallback</li><li><code>test-mcp.sh</code> and <code>run-tests.sh</code> scripts</li><li>Automated test suite (18 tests in 6 groups)</li><li>AGENTS.md documentation for AI agents</li></ul>
 
