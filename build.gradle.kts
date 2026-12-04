@@ -28,7 +28,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.8.0")
 
-    val kotlinxSerializationJsonVersion = "1.7.3"
+    val kotlinxSerializationJsonVersion = "1.11.0"
     compileOnly("org.jetbrains.kotlinx:kotlinx-serialization-json:$kotlinxSerializationJsonVersion")
 
     intellijPlatform {
